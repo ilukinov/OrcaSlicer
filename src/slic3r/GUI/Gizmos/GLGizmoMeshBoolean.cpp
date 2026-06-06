@@ -343,6 +343,17 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
         else
             preview = _u8L("Select a part...");
 
+        // White dropdown background. White needs dark text to stay readable, so
+        // text is darkened and the selected/hovered item uses the teal accent.
+        ImGui::PushStyleColor(ImGuiCol_PopupBg,       ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg,       ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,ImVec4(238 / 255.0f, 238 / 255.0f, 238 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(238 / 255.0f, 238 / 255.0f, 238 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text,          ImVec4(50 / 255.0f, 58 / 255.0f, 61 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Header,        ImVec4(0.0f, 0.59f, 0.53f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.0f, 0.59f, 0.53f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ImVec4(0.0f, 0.59f, 0.53f, 1.0f));
+
         ImGui::PushItemWidth(combo_width);
         if (ImGui::BeginCombo(id, preview.c_str())) {
             // Opening a slot's combo makes it the target for subsequent 3D clicks.
@@ -365,6 +376,8 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
             ImGui::EndCombo();
         }
         ImGui::PopItemWidth();
+
+        ImGui::PopStyleColor(8);
     };
 
     ImGui::AlignTextToFramePadding();
