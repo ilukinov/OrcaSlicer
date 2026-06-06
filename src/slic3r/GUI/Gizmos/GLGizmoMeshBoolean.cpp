@@ -96,6 +96,64 @@ void GLGizmoMeshBoolean::select_volume(int volume_idx, bool as_source)
     }
 }
 
+GLVolume* GLGizmoMeshBoolean::get_source_glvolume()
+{
+    if (m_src.volume_idx < 0)
+        return nullptr;
+    const Selection& selection = m_parent.get_selection();
+    const int object_id   = selection.get_object_idx();
+    const int instance_id = selection.get_instance_idx();
+    for (GLVolume* v : m_parent.get_volumes().volumes) {
+        if (v->object_idx() == object_id && v->instance_idx() == instance_id && v->volume_idx() == m_src.volume_idx)
+            return v;
+    }
+    return nullptr;
+}
+
+void GLGizmoMeshBoolean::restore_src_transparency()
+{
+    if (!m_src_transparency_applied)
+        return;
+    for (GLVolume* v : m_parent.get_volumes().volumes) {
+        if (v->composite_id == m_transparent_volume_id) {
+            v->color              = m_saved_src_color;
+            v->force_transparent  = m_saved_force_transparent;
+            v->force_native_color = m_saved_force_native_color;
+            v->set_render_color();
+            break;
+        }
+    }
+    m_src_transparency_applied = false;
+}
+
+void GLGizmoMeshBoolean::apply_src_transparency()
+{
+    const bool should_apply = (m_operation_mode == MeshBooleanOperation::Difference && m_src.mv != nullptr);
+    GLVolume* src_vol = should_apply ? get_source_glvolume() : nullptr;
+
+    // Restore first if we're applied to a stale/wrong target or no longer should be.
+    if (m_src_transparency_applied) {
+        const bool same_target = src_vol != nullptr && src_vol->composite_id == m_transparent_volume_id;
+        if (!should_apply || !same_target)
+            restore_src_transparency();
+    }
+
+    // Apply the override to the current source volume if needed.
+    if (should_apply && !m_src_transparency_applied && src_vol != nullptr) {
+        m_saved_src_color          = src_vol->color;
+        m_saved_force_transparent  = src_vol->force_transparent;
+        m_saved_force_native_color = src_vol->force_native_color;
+        m_transparent_volume_id    = src_vol->composite_id;
+
+        src_vol->color              = ColorRGBA(0.3f, 0.7f, 0.4f, 0.4f);
+        src_vol->force_native_color = true;
+        src_vol->force_transparent  = true;
+        src_vol->set_render_color();
+
+        m_src_transparency_applied = true;
+    }
+}
+
 bool GLGizmoMeshBoolean::on_mouse(const wxMouseEvent &mouse_event)
 {
     // wxCoord == int --> wx/types.h
@@ -140,6 +198,7 @@ void GLGizmoMeshBoolean::on_render()
     static ModelObject* last_mo = nullptr;
     ModelObject* curr_mo = m_parent.get_selection().get_model()->objects[m_parent.get_selection().get_object_idx()];
     if (last_mo != curr_mo) {
+        restore_src_transparency();
         last_mo = curr_mo;
         m_src.reset();
         m_tool.reset();
@@ -168,6 +227,8 @@ void GLGizmoMeshBoolean::on_render()
     ColorRGB tool_color = {0.0f, 150.0f / 255.0f, 136.0f / 255.0f};
     m_parent.get_selection().render_bounding_box(src_bb, src_color, m_parent.get_scale());
     m_parent.get_selection().render_bounding_box(tool_bb, tool_color, m_parent.get_scale());
+
+    apply_src_transparency();
 }
 
 void GLGizmoMeshBoolean::on_set_state()
@@ -175,12 +236,14 @@ void GLGizmoMeshBoolean::on_set_state()
     if (m_state == EState::On) {
         m_src.reset();
         m_tool.reset();
+        m_src_transparency_applied = false;
         bool m_diff_delete_input = false;
         bool m_inter_delete_input = false;
         m_operation_mode = MeshBooleanOperation::Union;
         m_selecting_state = MeshBooleanSelectingState::SelectSource;
     }
     else if (m_state == EState::Off) {
+        restore_src_transparency();
         m_src.reset();
         m_tool.reset();
         bool m_diff_delete_input = false;

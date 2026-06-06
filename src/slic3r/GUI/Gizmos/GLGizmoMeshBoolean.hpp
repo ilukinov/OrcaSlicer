@@ -89,6 +89,14 @@ private:
     VolumeInfo m_src;
     VolumeInfo m_tool;
 
+    // Difference-mode see-through: the source volume is rendered translucent
+    // green while m_operation_mode == Difference and a source is selected.
+    bool                  m_src_transparency_applied = false;
+    GLVolume::CompositeID m_transparent_volume_id;
+    ColorRGBA             m_saved_src_color;
+    bool                  m_saved_force_transparent  = false;
+    bool                  m_saved_force_native_color = false;
+
     // Fill the source (as_source == true) or tool slot with the object's
     // volume at volume_idx: sets mv + volume_idx + trafo and preserves the
     // "same volume can't be both slots" invariant. Selecting the source also
@@ -96,6 +104,16 @@ private:
     // Re-fetches the model object and bounds-checks volume_idx so it is a safe,
     // reusable entry point for both the 3D-click path and the dropdown picker.
     void select_volume(int volume_idx, bool as_source);
+    // Look up the live GLVolume backing the current source selection (mutable
+    // pointee), or nullptr if not found. Used by the see-through override.
+    GLVolume* get_source_glvolume();
+    // Apply/refresh the Difference-mode translucent override on the source
+    // volume, restoring a previously-overridden volume first if the target
+    // changed or the override no longer applies. Called every on_render frame.
+    void apply_src_transparency();
+    // Restore the overridden volume's saved color/flags by re-finding it via
+    // its CompositeID. Safe no-op if nothing is applied or it can't be found.
+    void restore_src_transparency();
     void generate_new_volume(bool delete_input, TriangleMesh& mesh_result, const std::vector<std::optional<TriangleSelector::SavedPainting>>& saved_paintings);
 };
 
