@@ -325,11 +325,10 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
         ImGui::PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 });
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_Button));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
         ImGui::PushStyleColor(ImGuiCol_Border, { 0, 0, 0, 0 });
         if (ImGui::Button((into_u8(ImGui::TextSearchCloseIcon) + id).c_str(), { 18, 18 }))
             slot.reset();
-        ImGui::PopStyleColor(5);
+        ImGui::PopStyleColor(4);
     };
 
     // Dropdown listing every part of the object for one operand slot.
@@ -347,15 +346,16 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
         ImGui::PushItemWidth(combo_width);
         if (ImGui::BeginCombo(id, preview.c_str())) {
             // Opening a slot's combo makes it the target for subsequent 3D clicks.
-            m_selecting_state = as_source ? MeshBooleanSelectingState::SelectSource
-                                          : MeshBooleanSelectingState::SelectTool;
+            if (ImGui::IsWindowAppearing())
+                m_selecting_state = as_source ? MeshBooleanSelectingState::SelectSource
+                                              : MeshBooleanSelectingState::SelectTool;
             if (mo) {
                 for (int i = 0; i < int(mo->volumes.size()); ++i) {
                     std::string label = mo->volumes[i]->name;
                     if (label.empty())
                         label = _u8L("Part") + " " + std::to_string(i + 1);
                     label += "##" + std::to_string(i);
-                    const bool is_selected = (slot.volume_idx == i);
+                    const bool is_selected = (slot.mv && slot.volume_idx == i);
                     if (ImGui::Selectable(label.c_str(), is_selected))
                         select_volume(i, as_source);
                     if (is_selected)
