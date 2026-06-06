@@ -65,20 +65,35 @@ bool GLGizmoMeshBoolean::gizmo_event(SLAGizmoEventType action, const Vec2d& mous
             return true;
 
         if (get_selecting_state() == MeshBooleanSelectingState::SelectTool) {
-            m_tool.trafo = mo->volumes[closest_hit_mesh_id]->get_matrix();
-            m_tool.volume_idx = closest_hit_mesh_id;
-            set_tool_volume(mo->volumes[closest_hit_mesh_id]);
+            select_volume(closest_hit_mesh_id, /*as_source=*/false);
             return true;
         }
         if (get_selecting_state() == MeshBooleanSelectingState::SelectSource) {
-            m_src.trafo = mo->volumes[closest_hit_mesh_id]->get_matrix();
-            m_src.volume_idx = closest_hit_mesh_id;
-            set_src_volume(mo->volumes[closest_hit_mesh_id]);
-            m_selecting_state = MeshBooleanSelectingState::SelectTool;
+            select_volume(closest_hit_mesh_id, /*as_source=*/true);
             return true;
         }
     }
     return true;
+}
+
+void GLGizmoMeshBoolean::select_volume(int volume_idx, bool as_source)
+{
+    const ModelObject* mo = m_c->selection_info() ? m_c->selection_info()->model_object() : nullptr;
+    if (mo == nullptr || volume_idx < 0 || volume_idx >= int(mo->volumes.size()))
+        return;
+
+    ModelVolume* mv = mo->volumes[volume_idx];
+    if (as_source) {
+        m_src.trafo = mv->get_matrix();
+        m_src.volume_idx = volume_idx;
+        set_src_volume(mv);
+        m_selecting_state = MeshBooleanSelectingState::SelectTool;
+    }
+    else {
+        m_tool.trafo = mv->get_matrix();
+        m_tool.volume_idx = volume_idx;
+        set_tool_volume(mv);
+    }
 }
 
 bool GLGizmoMeshBoolean::on_mouse(const wxMouseEvent &mouse_event)

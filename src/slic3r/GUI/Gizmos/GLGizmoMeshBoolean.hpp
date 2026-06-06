@@ -89,6 +89,11 @@ private:
     VolumeInfo m_src;
     VolumeInfo m_tool;
 
+    // Fill the source (as_source == true) or tool slot with the object's
+    // volume at volume_idx: sets mv + volume_idx + trafo, preserves the
+    // "same volume can't be both slots" invariant, and advances the
+    // selecting state. Shared by the 3D-click path and the dropdown picker.
+    void select_volume(int volume_idx, bool as_source);
     void generate_new_volume(bool delete_input, TriangleMesh& mesh_result, const std::vector<std::optional<TriangleSelector::SavedPainting>>& saved_paintings);
 };
 
