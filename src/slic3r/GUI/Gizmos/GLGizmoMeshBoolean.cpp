@@ -420,6 +420,8 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
         ImGui::PushItemWidth(combo_width);
         if (ImGui::BeginCombo(id, preview.c_str())) {
             // Opening a slot's combo makes it the target for subsequent 3D clicks.
+            // Inside BeginCombo the current window is the combo popup, so
+            // IsWindowAppearing() is true only on the frame the popup opens.
             if (ImGui::IsWindowAppearing())
                 m_selecting_state = as_source ? MeshBooleanSelectingState::SelectSource
                                               : MeshBooleanSelectingState::SelectTool;
@@ -539,7 +541,9 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
 
 void GLGizmoMeshBoolean::on_load(cereal::BinaryInputArchive &ar)
 {
-    m_src_transparency_applied = false;
+    // Drop any live see-through override before the saved state is swapped in,
+    // so the tinted GLVolume is reverted (not abandoned) on undo/redo load.
+    restore_src_transparency();
     ar(m_enable, m_operation_mode, m_selecting_state, m_diff_delete_input, m_inter_delete_input, m_src, m_tool);
     ModelObject *curr_model_object = m_c->selection_info() ? m_c->selection_info()->model_object() : nullptr;
     m_src.mv = curr_model_object == nullptr ? nullptr : m_src.volume_idx < 0 ? nullptr : curr_model_object->volumes[m_src.volume_idx];
