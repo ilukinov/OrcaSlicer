@@ -539,6 +539,7 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
 
 void GLGizmoMeshBoolean::on_load(cereal::BinaryInputArchive &ar)
 {
+    m_src_transparency_applied = false;
     ar(m_enable, m_operation_mode, m_selecting_state, m_diff_delete_input, m_inter_delete_input, m_src, m_tool);
     ModelObject *curr_model_object = m_c->selection_info() ? m_c->selection_info()->model_object() : nullptr;
     m_src.mv = curr_model_object == nullptr ? nullptr : m_src.volume_idx < 0 ? nullptr : curr_model_object->volumes[m_src.volume_idx];
@@ -551,6 +552,10 @@ void GLGizmoMeshBoolean::on_save(cereal::BinaryOutputArchive &ar) const
 }
 
 void GLGizmoMeshBoolean::generate_new_volume(const bool delete_input, TriangleMesh& mesh_result, const std::vector<std::optional<TriangleSelector::SavedPainting>>& saved_paintings) {
+    // The source GLVolume is about to be deleted/rebuilt by the boolean op; drop
+    // the translucent override while it is still valid so a stale id can't later
+    // recolor the result volume.
+    restore_src_transparency();
 
     wxGetApp().plater()->take_snapshot("Mesh Boolean");
 

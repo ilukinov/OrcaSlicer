@@ -92,8 +92,8 @@ private:
     // Difference-mode see-through: the source volume is rendered translucent
     // green while m_operation_mode == Difference and a source is selected.
     bool                  m_src_transparency_applied = false;
-    GLVolume::CompositeID m_transparent_volume_id;
-    ColorRGBA             m_saved_src_color;
+    GLVolume::CompositeID m_transparent_volume_id{};
+    ColorRGBA             m_saved_src_color{};
     bool                  m_saved_force_transparent  = false;
     bool                  m_saved_force_native_color = false;
 
