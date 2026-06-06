@@ -307,61 +307,81 @@ void GLGizmoMeshBoolean::on_render_input_window(float x, float y, float bottom_l
     }
     ImGui::PopStyleVar();
 
-    ImGui::AlignTextToFramePadding();
-    std::string cap_str1 = m_operation_mode != MeshBooleanOperation::Difference ? _u8L("Part 1") : _u8L("Subtract from");
-    m_imgui->text(cap_str1);
-    ImGui::SameLine(max_cap_length);
-    std::string select_src_str = m_src.mv ? "1 " + _u8L("selected") : _u8L("Select");
-    select_src_str += "##select_source_volume";
-    ImGui::PushItemWidth(select_btn_length);
-    if (selectable(select_src_str, m_selecting_state == MeshBooleanSelectingState::SelectSource, ImVec2(select_btn_length, 0)))
-        m_selecting_state = MeshBooleanSelectingState::SelectSource;
-    ImGui::PopItemWidth();
-    if (m_src.mv) {
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        m_imgui->text(m_src.mv->name);
+    // Active model object backing the part dropdowns (non-null while the
+    // gizmo is active, but guard defensively).
+    const ModelObject* mo = m_c->selection_info() ? m_c->selection_info()->model_object() : nullptr;
 
+    // Width that comfortably fits the longest part name plus the combo arrow.
+    float combo_width = (float)select_btn_length;
+    if (mo) {
+        for (const ModelVolume* mv : mo->volumes)
+            combo_width = std::max(combo_width, ImGui::CalcTextSize(mv->name.c_str()).x);
+        combo_width += ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().FramePadding.x;
+    }
+
+    // Small borderless "x" that clears a slot (kept from the previous UI).
+    auto clear_button = [this](VolumeInfo& slot, const char* id) {
         ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 });
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_Button));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
         ImGui::PushStyleColor(ImGuiCol_Border, { 0, 0, 0, 0 });
-        if (ImGui::Button((into_u8(ImGui::TextSearchCloseIcon) + "##src").c_str(), {18, 18}))
-        {
-            m_src.reset();
-        }
+        if (ImGui::Button((into_u8(ImGui::TextSearchCloseIcon) + id).c_str(), { 18, 18 }))
+            slot.reset();
         ImGui::PopStyleColor(5);
-    }
+    };
+
+    // Dropdown listing every part of the object for one operand slot.
+    auto part_combo = [this, mo, combo_width](bool as_source, const char* id) {
+        VolumeInfo& slot = as_source ? m_src : m_tool;
+        std::string preview;
+        if (slot.mv) {
+            preview = slot.mv->name;
+            if (preview.empty())
+                preview = _u8L("Part") + " " + std::to_string(slot.volume_idx + 1);
+        }
+        else
+            preview = _u8L("Select a part...");
+
+        ImGui::PushItemWidth(combo_width);
+        if (ImGui::BeginCombo(id, preview.c_str())) {
+            // Opening a slot's combo makes it the target for subsequent 3D clicks.
+            m_selecting_state = as_source ? MeshBooleanSelectingState::SelectSource
+                                          : MeshBooleanSelectingState::SelectTool;
+            if (mo) {
+                for (int i = 0; i < int(mo->volumes.size()); ++i) {
+                    std::string label = mo->volumes[i]->name;
+                    if (label.empty())
+                        label = _u8L("Part") + " " + std::to_string(i + 1);
+                    label += "##" + std::to_string(i);
+                    const bool is_selected = (slot.volume_idx == i);
+                    if (ImGui::Selectable(label.c_str(), is_selected))
+                        select_volume(i, as_source);
+                    if (is_selected)
+                        ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopItemWidth();
+    };
+
+    ImGui::AlignTextToFramePadding();
+    std::string cap_str1 = m_operation_mode != MeshBooleanOperation::Difference ? _u8L("Part 1") : _u8L("Subtract from");
+    m_imgui->text(cap_str1);
+    ImGui::SameLine(max_cap_length);
+    part_combo(true, "##select_source_volume");
+    if (m_src.mv)
+        clear_button(m_src, "##src");
 
     ImGui::AlignTextToFramePadding();
     std::string cap_str2 = m_operation_mode != MeshBooleanOperation::Difference ? _u8L("Part 2") : _u8L("Subtract with");
     m_imgui->text(cap_str2);
     ImGui::SameLine(max_cap_length);
-    std::string select_tool_str = m_tool.mv ? "1 " + _u8L("selected") : _u8L("Select");
-    select_tool_str += "##select_tool_volume";
-    ImGui::PushItemWidth(select_btn_length);
-    if (selectable(select_tool_str, m_selecting_state == MeshBooleanSelectingState::SelectTool, ImVec2(select_btn_length, 0)))
-        m_selecting_state = MeshBooleanSelectingState::SelectTool;
-    ImGui::PopItemWidth();
-    if (m_tool.mv) {
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        m_imgui->text(m_tool.mv->name);
-
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 });
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-        ImGui::PushStyleColor(ImGuiCol_Border, { 0, 0, 0, 0 });
-        if (ImGui::Button((into_u8(ImGui::TextSearchCloseIcon) + "tool").c_str(), {18, 18}))
-        {
-            m_tool.reset();
-        }
-        ImGui::PopStyleColor(5);
-    }
+    part_combo(false, "##select_tool_volume");
+    if (m_tool.mv)
+        clear_button(m_tool, "##tool");
 
     bool enable_button = m_src.mv && m_tool.mv;
     if (m_operation_mode == MeshBooleanOperation::Union)
